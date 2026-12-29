@@ -115,12 +115,12 @@ function draw(t){
   ctx.fillText(w.label,w.x,w.y);
  }
  ctx.globalAlpha=1;ctx.shadowBlur=0;
- if(elapsed>=5.6 || reduced)small.hidden=false;
+ if(elapsed>=5.6 || reduced)small.removeAttribute("hidden");
  if(elapsed>=6.5 || reduced){greeting.hidden=false;again.hidden=false;}
  if(!reduced)frame=requestAnimationFrame(draw);
 }
 function play(){
- cancelAnimationFrame(frame);start=0;again.hidden=true;small.hidden=true;greeting.hidden=true;
+ cancelAnimationFrame(frame);start=0;again.hidden=true;small.setAttribute("hidden","");greeting.hidden=true;
  cover.hidden=true;scene.hidden=false;layout();frame=requestAnimationFrame(draw);
 }
 document.getElementById('open').addEventListener('click',play);
