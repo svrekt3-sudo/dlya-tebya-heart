@@ -32,9 +32,9 @@ canvas{display:block;width:min(100%,700px);height:min(58vh,540px)}
 <body>
 <main>
 <section id="cover"><div class="icon" aria-hidden="true">💌</div><h1>Для тебя</h1><button id="open">Открыть ♡</button></section>
-<section id="scene" hidden aria-label="Лилия, сердце и новогоднее поздравление">
+<section id="scene" hidden aria-label="Букет лилий, сердце и новогоднее поздравление">
 <div id="caption" aria-hidden="true">Для тебя</div>
-<canvas id="art" role="img" aria-label="Раскрывающаяся лилия из светящихся слов, затем сердце из признаний"></canvas>
+<canvas id="art" role="img" aria-label="Букет раскрывающихся лилий из светящихся слов, затем сердце из признаний"></canvas>
 <svg id="small-heart" hidden viewBox="0 0 200 170" role="img" aria-label="Светящееся сердце">
 <defs><pattern id="love-words" width="92" height="13" patternUnits="userSpaceOnUse"><text x="0" y="9" fill="#ff9850" font-family="Arial,sans-serif" font-weight="bold" font-size="8">Я тебя люблю ♡</text></pattern></defs>
 <path d="M100 155 C85 139 8 94 8 48 C8 4 65 -9 100 32 C135 -9 192 4 192 48 C192 94 115 139 100 155Z" fill="#4a201d" stroke="#ff8d4a" stroke-width="2"/>
@@ -48,6 +48,19 @@ canvas{display:block;width:min(100%,700px);height:min(58vh,540px)}
 const tg=window.Telegram?.WebApp;
 if(tg){tg.ready();tg.expand();try{tg.setHeaderColor('#101018');tg.setBackgroundColor('#101018')}catch(e){}}
 const canvas=document.getElementById('art'),ctx=canvas.getContext('2d');
+const sprites=new Map();
+function petalSprite(word,shade,font){
+ const key=word+'|'+shade+'|'+font;
+ if(sprites.has(key))return sprites.get(key);
+ const c=document.createElement('canvas'),g=c.getContext('2d');
+ const face='600 '+font+'px Arial,sans-serif';
+ g.font=face;c.width=Math.ceil(g.measureText(word).width)+12;c.height=Math.ceil(font*2)+10;
+ g.font=face;g.textAlign='center';g.textBaseline='middle';
+ g.fillStyle=['#a92d59','#e64573','#ff8b9b','#ffe0d2'][shade];
+ g.shadowColor='#f45479';g.shadowBlur=3;
+ g.fillText(word,c.width/2,c.height/2);
+ sprites.set(key,c);return c;
+}
 const cover=document.getElementById('cover'),scene=document.getElementById('scene'),small=document.getElementById('small-heart'),greeting=document.getElementById('greeting'),again=document.getElementById('again'),caption=document.getElementById('caption');
 const phrases=['Я тебя люблю','I love you','Je t’aime','Te amo','Ich liebe dich','Eu te amo','Kocham cię','Seni seviyorum','Saya cinta kamu','Anh yêu em','Ti amo','Amo-te','Volim te','Szeretlek','愛してる','사랑해','我爱你','Σε αγαπώ','أحبك','I adore you'];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -73,7 +86,7 @@ function layout(){
   }
  }
  stars=Array.from({length:Math.round(W*H/7500)},()=>({x:r()*W,y:r()*H,p:r()*6.28,s:.5+r()*1.25}));
- petals=[];
+ petals=[];sprites.clear();
  // Each petal is a curved surface sampled into tiny text marks.
  for(let layer=0;layer<2;layer++){
   for(let k=0;k<3;k++){
@@ -88,9 +101,9 @@ function layout(){
 }
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
-function flower(t){
- const bloom=smooth(t/3.7),scale=Math.min(W*.39,H*.39),cx=W/2,cy=H*.52,points=[];
- const rotation=-.35+t*.16;
+function flower(t,cx,cy,scale,phase){
+ const bloom=smooth((t-phase*.20)/3.7),points=[];
+ const rotation=-.35+t*.12+phase*.85;
  for(const p of petals){
   const a=p.angle+rotation,u=p.u,v=p.v,layer=p.layer;
   const radius=u*(layer?.66:1)*(.18+.82*bloom);
@@ -102,13 +115,11 @@ function flower(t){
   points.push({x:cx+x*scale,y:cy+yy*scale,z:depth,shade,word:p.word,u,layer});
  }
  points.sort((a,b)=>a.z-b.z);
- const font=Math.max(5,Math.min(11,scale*.036));
- ctx.font='600 '+font+'px Arial,sans-serif';ctx.textBaseline='middle';ctx.textAlign='center';
+ const font=Math.max(5,Math.round(Math.min(9,scale*.065)));
  for(const p of points){
-  const brightness=p.shade;
-  ctx.fillStyle=brightness>.77?'#ffe0d2':brightness>.53?'#ff8b9b':brightness>.32?'#e64573':'#a92d59';
-  ctx.shadowColor='#f45479';ctx.shadowBlur=brightness*5;
-  ctx.fillText(p.word,p.x,p.y);
+  const shade=p.shade>.77?3:p.shade>.53?2:p.shade>.32?1:0;
+  const stamp=petalSprite(p.word,shade,font);
+  ctx.drawImage(stamp,p.x-stamp.width/2,p.y-stamp.height/2);
  }
  // Golden stamens in the centre of the lily.
  for(let i=0;i<6;i++){
@@ -119,6 +130,44 @@ function flower(t){
   ctx.fillStyle='#ffcb6e';ctx.beginPath();ctx.ellipse(x,y,3.8,2, a,0,Math.PI*2);ctx.fill();
  }
  ctx.textAlign='left';ctx.shadowBlur=0;
+}
+function bouquet(t){
+ const s=Math.min(W,H*1.3),cx=W/2,baseY=H*.91;
+ const flowers=[
+  {x:0,y:.24,r:.20,p:0},
+  {x:-.27,y:.36,r:.19,p:1},
+  {x:.27,y:.35,r:.19,p:2},
+  {x:-.14,y:.53,r:.18,p:3},
+  {x:.14,y:.52,r:.18,p:4}
+ ];
+ const bloom=smooth(t/2.5);
+ // Curved stems meet at the base of the bouquet.
+ for(const f of flowers){
+  const x=cx+f.x*s,y=f.y*H;
+  ctx.strokeStyle='#58936e';ctx.shadowColor='#65be80';ctx.shadowBlur=5;
+  ctx.lineWidth=Math.max(1.5,s*.004);ctx.beginPath();
+  ctx.moveTo(cx+f.x*s*.12,baseY);
+  ctx.bezierCurveTo(cx+f.x*s*.25,baseY-H*.13,x,y+H*.16,x,y);
+  ctx.stroke();
+ }
+ ctx.shadowBlur=0;
+ // Long, narrow leaves along the stems.
+ for(let i=0;i<8;i++){
+  const side=i%2?1:-1,level=Math.floor(i/2);
+  const x=cx+side*s*(.035+level*.045),y=baseY-H*(.07+level*.075);
+  const tx=x+side*s*(.15+level*.014),ty=y-H*(.10+level*.014);
+  ctx.beginPath();ctx.moveTo(x,y);
+  ctx.quadraticCurveTo(x+side*s*.12,y-H*.02,tx,ty);
+  ctx.quadraticCurveTo(x+side*s*.03,y-H*.09,x,y);
+  ctx.fillStyle=i%3?'#285b43':'#397454';ctx.fill();
+  ctx.strokeStyle='#69a77a';ctx.lineWidth=1;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+side*s*.08,y-H*.055,tx,ty);ctx.stroke();
+ }
+ for(const f of flowers){
+  ctx.save();ctx.globalAlpha*=smooth((t-f.p*.13)/.8);
+  flower(t,cx+f.x*s,f.y*H,s*f.r,f.p);
+  ctx.restore();
+ }
 }
 function drawHeart(t){
  const progress=clamp(t/4.5);
@@ -136,7 +185,7 @@ function draw(t){
  for(const s of stars){ctx.fillStyle='rgba(255,130,82,'+(.15+.13*Math.sin(elapsed*1.3+s.p))+')';ctx.beginPath();ctx.arc(s.x,s.y,s.s,0,Math.PI*2);ctx.fill()}
  const transition=smooth((elapsed-5.3)/1.2);
  if(reduced){drawHeart(5);caption.textContent='Для тебя';small.removeAttribute('hidden');greeting.hidden=false;again.hidden=false;return}
- if(transition<1){ctx.globalAlpha=1-transition;flower(elapsed);ctx.globalAlpha=1}
+ if(transition<1){ctx.globalAlpha=1-transition;bouquet(elapsed);ctx.globalAlpha=1}
  if(transition>0){ctx.globalAlpha=transition;drawHeart(Math.max(0,elapsed-5.3));ctx.globalAlpha=1}
  if(elapsed>=6.5)caption.textContent='Для тебя ♡';
  if(elapsed>=11.4)small.removeAttribute('hidden');
